@@ -6,15 +6,15 @@
                 class="usa-hint usa-hint--required">*</abbr>).
         </p>
         <label class="usa-label" for="mailing-address-1">Street address</label>
-        <input class="usa-input" id="mailing-address-1" name="mailing-address-1" />
+        <input class="usa-input" id="mailing-address-1" name="mailing-address-1" autocomplete="address-line1" />
         <label class="usa-label" for="mailing-address-2">Street address line 2</label>
-        <input class="usa-input" id="mailing-address-2" name="mailing-address-2" />
+        <input class="usa-input" id="mailing-address-2" name="mailing-address-2" autocomplete="address-line2" />
         <label class="usa-label" for="city">City
             <abbr title="required" class="usa-hint usa-hint--required">*</abbr></label>
-        <input class="usa-input" id="city" name="city" required />
+        <input class="usa-input" id="city" name="city" required autocomplete="address-level2" />
         <label class="usa-label" for="state">State, territory, or military post
         <abbr title="required" class="usa-hint usa-hint--required">*</abbr></label>
-        <select class="usa-select" id="state" name="state">
+        <select class="usa-select" id="state" name="state" autocomplete="address-level1">
             <option value>- Select -</option>
             <option value="AL">AL - Alabama</option>
             <option value="AK">AK - Alaska</option>
@@ -81,7 +81,7 @@
             <option value="AP">AP - Armed Forces Pacific</option>
         </select>
         <label class="usa-label" for="zip">ZIP code</label>
-        <input class="usa-input usa-input--medium" id="zip" name="zip" pattern="[\d]{5}(-[\d]{4})?" />
+        <input class="usa-input usa-input--medium" id="zip" name="zip" pattern="[\d]{5}(-[\d]{4})?" autocomplete="postal-code" />
         <label class="usa-label" for="urbanization">Urbanization (Puerto Rico only)</label>
         <input class="usa-input" id="urbanization" name="urbanization" />
     </fieldset>
