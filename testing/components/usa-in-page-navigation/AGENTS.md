@@ -1,0 +1,5 @@
+# usa-in-page-navigation agent notes
+
+Learnings about this component's suite. Add new ones here, never in the root `AGENTS.md`. Shared conventions: [docs/harness-conventions.md](../../../docs/harness-conventions.md).
+
+- In-page navigation's template renders its own `<main>` beside the navigation, so every story uses a page-level shell that puts the example directly in `<body>`. A jump scrolls smoothly and keyboard scrolling starts two or three frames late, so its tests wait for the scroll to end at the source (`settleScroll` from `#support/isolation.mjs`, polled every animation frame), never a fixed time or an immediate `scrollY` read. Safari's native driver cannot evaluate an async function, so its native jump check polls the result with `expect.poll`. `setActive` in the script clears `usa-current` from every link, then finds the new current link by `a[href="#id"]`, so once `IP-V03-visited` empties the hrefs an observer callback would throw and leave no current link: wait for the current link before measuring visited links, and expect it to remain after.
