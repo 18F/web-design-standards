@@ -1,0 +1,10 @@
+// Native reader windows are desktop-sized. This compiles the unchanged USWDS
+// Sass with its documented $theme-header-min-width setting raised to
+// widescreen, so a 1280px window shows the menu button and slide-in
+// navigation that the stock build shows below 1024px.
+@use "uswds-core" with (
+  $theme-header-min-width: "widescreen",
+  $theme-image-path: "/assets/img",
+  $theme-font-path: "/assets/fonts"
+);
+@forward "uswds";
