@@ -60,7 +60,7 @@ CodeRabbit reviews every PR into `develop`. It is configured in `.coderabbit.yam
 
 `references/gates.md` stays canonical. `.coderabbit.yaml` carries only the subset a bot can apply to a diff — when a gate changes there, check whether the YAML's `path_instructions` or `pre_merge_checks` need the same edit.
 
-CodeRabbit also reads `AGENTS.md` (auto-detected), `references/uswds-anchors.md`, and `skills/uswds-accessibility/SKILL.md` as review criteria, so keeping those accurate improves its reviews directly.
+CodeRabbit also reads the `AGENTS.md` files (auto-detected), `references/uswds-anchors.md`, `skills/uswds-accessibility/SKILL.md`, `docs/harness-conventions.md` and `docs/native-readers.md` as review criteria, so keeping those accurate improves its reviews directly.
 
 ## Background
 

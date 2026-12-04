@@ -427,11 +427,15 @@ knowledge_base:
     scope: local
   code_guidelines:
     enabled: true
-    # AGENTS.md at the repo root is detected automatically. These two are not:
-    # guideline files are scoped to their own directory, so without an explicit
-    # applyTo they would only govern files inside .agents/.
+    # AGENTS.md files are detected automatically. These are not: guideline
+    # files are scoped to their own directory, so without an explicit applyTo
+    # they would only govern files inside .agents/ or docs/.
     filePatterns:
       - files: ".agents/skills/uswds-code-review/references/uswds-anchors.md"
         applyTo: "packages/**,src/**,tasks/**"
       - files: ".agents/skills/uswds-accessibility/SKILL.md"
         applyTo: "packages/**/*.js,packages/**/*.twig,packages/**/*.scss"
+      - files: "docs/harness-conventions.md"
+        applyTo: "testing/**,vitest.accessibility*.config.mjs"
+      - files: "docs/native-readers.md"
+        applyTo: "testing/**/*.native.test.mjs,testing/support/native/**"
