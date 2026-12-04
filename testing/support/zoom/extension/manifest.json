@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Accessibility harness zoom test",
+  "version": "1.0.0",
+  "description": "Sets real browser zoom in a disposable localhost test profile.",
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": { "service_worker": "worker.js" }
+}
