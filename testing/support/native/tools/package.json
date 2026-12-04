@@ -1,0 +1,9 @@
+{
+  "name": "uswds-accessibility-native-setup",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pinned setup utility for disposable hosted native reader workers only",
+  "dependencies": {
+    "@guidepup/setup": "0.25.3"
+  }
+}
