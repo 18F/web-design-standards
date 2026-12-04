@@ -1,0 +1,9 @@
+// A consumer page with a 4rem sticky site header. This compiles the unchanged
+// USWDS Sass with its documented $theme-in-page-nav-top setting raised from 2rem
+// to 5rem, so the sticky navigation pins below the header instead of under it.
+@use "uswds-core" with (
+  $theme-in-page-nav-top: 10,
+  $theme-image-path: "/assets/img",
+  $theme-font-path: "/assets/fonts"
+);
+@forward "uswds";
