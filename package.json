@@ -140,7 +140,7 @@
     "babelify": "10.0.0",
     "browserify": "17.0.1",
     "concurrently": "^10.0.3",
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "7.1.2",
     "del": "8.0.1",
     "esbuild": "^0.28.1",
     "eslint": "^10.8.0",
