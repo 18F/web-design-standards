@@ -65,6 +65,30 @@ const edit = (input, value, caret) => {
   EVENTS.input(input);
 };
 
+describe("input mask shell initialization", () => {
+  it("builds the shell from a data-placeholder attribute", () => {
+    document.body.innerHTML = `
+      <input
+        id="shell-ssn"
+        class="usa-input usa-masked"
+        data-placeholder="___ __ ____"
+      />`;
+
+    InputMask.on(document.body);
+
+    const input = document.getElementById("shell-ssn");
+    const shell = input.parentElement;
+    const content = document.getElementById("shell-ssnMask");
+
+    assert.strictEqual(shell.classList.contains("usa-input-mask"), true);
+    assert.strictEqual(input.getAttribute("maxlength"), "11");
+    assert.strictEqual(content.textContent, "___ __ ____");
+
+    InputMask.off(document.body);
+    document.body.textContent = "";
+  });
+});
+
 describe("input mask caret position", () => {
   const { body } = document;
 

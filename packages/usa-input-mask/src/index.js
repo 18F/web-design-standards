@@ -14,7 +14,9 @@ const maskedLetter = "A";
 
 // replaces each masked input with a shell containing the input and it's mask.
 const createMaskedInputShell = (input) => {
-  const placeholder = input.getAttribute(`${PLACEHOLDER}`);
+  const placeholder =
+    input.getAttribute("data-placeholder") ||
+    input.getAttribute(`${PLACEHOLDER}`);
   if (placeholder) {
     input.setAttribute("maxlength", placeholder.length);
     input.setAttribute("data-placeholder", placeholder);
