@@ -64,6 +64,7 @@ describe("hosted workflow", () => {
     const checkouts = steps.filter((step) => /^\s+repository: /m.test(step));
     expect(checkouts.map(stepName)).toEqual([
       "Check out pinned Aloud driver",
+      "Check out pinned Aloud driver",
       "Check out pinned Aloud",
     ]);
     for (const step of checkouts)

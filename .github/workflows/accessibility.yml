@@ -106,6 +106,8 @@ jobs:
     outputs:
       browser: ${{ steps.plan.outputs.browser }}
       screen_reader: ${{ steps.plan.outputs.screen_reader }}
+      screen_reader_macos: ${{ steps.plan.outputs.screen_reader_macos }}
+      screen_reader_windows: ${{ steps.plan.outputs.screen_reader_windows }}
       windows_contrast: ${{ steps.plan.outputs.windows_contrast }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -198,11 +200,101 @@ jobs:
           retention-days: 90
   screen-reader:
     needs: [plan, build]
-    if: needs.plan.outputs.screen_reader != '[]'
+    if: needs.plan.outputs.screen_reader_macos != '[]'
+    # VoiceOver jobs share the organization's macOS runners. At most 8 run
+    # at once, so a full run leaves most of that capacity to other work.
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.screen_reader_macos) }}
+    runs-on: ${{ matrix.reader == 'windows-nvda' && 'windows-2025' || 'macos-15' }}
+    timeout-minutes: 50
+    env:
+      COMPONENT: ${{ matrix.component }}
+      ACCESSIBILITY_NATIVE_READER: ${{ matrix.reader }}
+      ACCESSIBILITY_RESULTS_DIR: test-results/${{ matrix.component }}-${{ matrix.reader }}
+      NATIVE_DESKTOP_ALLOWED: "1"
+      ALOUD_ALLOW_NATIVE_DESKTOP: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # A second attempt covers a dropped connection during the download.
+      - id: dist
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ env.ASSETS_ARTIFACT }}
+          path: ${{ env.ASSETS_DIRECTORY }}
+      - if: steps.dist.outcome == 'failure'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ env.ASSETS_ARTIFACT }}
+          path: ${{ env.ASSETS_DIRECTORY }}
+      - name: Check out pinned Aloud driver
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ env.ALOUD_REPOSITORY }}
+          ref: ${{ env.ALOUD_COMMIT }}
+          path: .native-tools/aloud
+          persist-credentials: false
+      - name: Install reader tooling
+        run: |
+          npm ci --prefix .native-tools/aloud --ignore-scripts --no-audit --no-fund
+          npm ci --prefix testing/support/native/tools --ignore-scripts --no-audit --no-fund
+      # setup.mjs allows two Guidepup setup attempts of up to 5 minutes each,
+      # then install and cleanup.
+      - name: Set up the disposable desktop
+        working-directory: .native-tools/aloud
+        timeout-minutes: 15
+        run: |
+          node ../../testing/support/native/setup.mjs
+          if [[ "$ACCESSIBILITY_NATIVE_READER" == windows-nvda ]]; then
+            node node_modules/playwright/cli.js install chromium
+          else
+            defaults write com.apple.Safari AllowJavaScriptFromAppleEvents -bool true
+            # Tab must reach buttons, checkboxes and links. Full keyboard
+            # access covers controls. Safari ignored its tab-to-links
+            # preference under every key, in its sandbox container too, so
+            # the driver sends Option+Tab, which reaches links while that
+            # preference is off. It is left unset and logged.
+            defaults write NSGlobalDomain AppleKeyboardUIMode -int 2
+            for preference in \
+              "NSGlobalDomain AppleKeyboardUIMode" \
+              "com.apple.Safari WebKitPreferences.tabsToLinks" \
+              "com.apple.Safari WebKitTabToLinksPreferenceKey" \
+              "com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2TabsToLinks"; do
+              read -r domain key <<< "$preference"
+              echo "$domain $key = $(defaults read "$domain" "$key" 2>/dev/null || echo unset)"
+            done
+          fi
+      - name: Assert component speech and state
+        run: npm run test:accessibility:native -- --project "$COMPONENT/native" ${TEST_NAME_PATTERN:+-t "$TEST_NAME_PATTERN"}
+      - name: Keep standard test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ matrix.component }}-${{ matrix.reader }}
+          path: test-results/
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 90
+  screen-reader-windows:
+    name: screen-reader (${{ matrix.component }}, ${{ matrix.reader }})
+    needs: [plan, build]
+    if: needs.plan.outputs.screen_reader_windows != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.screen_reader) }}
+        include: ${{ fromJSON(needs.plan.outputs.screen_reader_windows) }}
     runs-on: ${{ matrix.reader == 'windows-nvda' && 'windows-2025' || 'macos-15' }}
     timeout-minutes: 50
     env:
@@ -343,7 +435,7 @@ jobs:
   # One human-readable report for this commit, built from every job's
   # evidence. A job that produced no evidence is listed as not in this run.
   report:
-    needs: [plan, build, browser, screen-reader, windows-contrast]
+    needs: [plan, build, browser, screen-reader, screen-reader-windows, windows-contrast]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -445,7 +537,16 @@ jobs:
   # job or component never changes the rule.
   accessibility-gate:
     needs:
-      [harness, plan, build, browser, screen-reader, windows-contrast, report]
+      [
+        harness,
+        plan,
+        build,
+        browser,
+        screen-reader,
+        screen-reader-windows,
+        windows-contrast,
+        report,
+      ]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -455,4 +556,4 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e '.plan.outputs as $plan | {"browser": "browser", "screen-reader": "screen_reader", "windows-contrast": "windows_contrast"} as $lanes | to_entries | all(.value.result == "success" or (.value.result == "skipped" and $lanes[.key] != null and $plan[$lanes[.key]] == "[]"))' > /dev/null
+          echo "$RESULTS" | jq -e '.plan.outputs as $plan | {"browser": "browser", "screen-reader": "screen_reader_macos", "screen-reader-windows": "screen_reader_windows", "windows-contrast": "windows_contrast"} as $lanes | to_entries | all(.value.result == "success" or (.value.result == "skipped" and $lanes[.key] != null and $plan[$lanes[.key]] == "[]"))' > /dev/null
