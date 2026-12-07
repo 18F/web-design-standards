@@ -114,8 +114,8 @@ button.usa-combo-box__clear-input {
   z-index: z-index(100);
 }
 
-.usa-combo-box__toggle-list:where(:focus),
-.usa-combo-box__clear-input:where(:focus) {
+.usa-combo-box__toggle-list:where(:focus:not([aria-disabled="true"])),
+.usa-combo-box__clear-input:where(:focus:not([aria-disabled="true"])) {
   opacity: 1;
 }
 
