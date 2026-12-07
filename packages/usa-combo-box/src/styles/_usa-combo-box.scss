@@ -114,6 +114,11 @@ button.usa-combo-box__clear-input {
   z-index: z-index(100);
 }
 
+.usa-combo-box__toggle-list:where(:focus),
+.usa-combo-box__clear-input:where(:focus) {
+  opacity: 1;
+}
+
 .usa-combo-box__clear-input {
   @include add-background-svg("usa-icons/close");
   display: none;
