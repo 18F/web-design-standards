@@ -56,6 +56,21 @@ describe("tooltips created or changed after initialization", () => {
     );
   });
 
+  it("keeps the tooltip text when setup runs again without a new title", () => {
+    const trigger = addDynamicTrigger();
+    tooltip.setup(trigger);
+    tooltip.setup(trigger);
+
+    const bodies = body.querySelectorAll(".usa-tooltip__body");
+    assert.strictEqual(bodies.length, 1);
+    assert.strictEqual(body.querySelectorAll(".usa-tooltip").length, 1);
+    assert.strictEqual(bodies[0].textContent, "First");
+    assert.strictEqual(
+      trigger.getAttribute("aria-describedby"),
+      bodies[0].getAttribute("id"),
+    );
+  });
+
   it("hides a dynamically created tooltip on mouseleave", () => {
     const trigger = addDynamicTrigger();
     mouseover(trigger);

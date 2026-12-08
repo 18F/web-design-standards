@@ -324,13 +324,17 @@ const setUpAttributes = (tooltipTrigger) => {
     const { body: existingBody } = getTooltipElements(tooltipTrigger);
 
     if (existingBody) {
-      existingBody.textContent = tooltipContent;
+      // Only change the text when a new title was provided; running
+      // setup again without one must leave the existing text alone
+      if (tooltipContent) {
+        existingBody.textContent = tooltipContent;
+      }
       tooltipTrigger.removeAttribute("title");
 
       return {
         tooltipBody: existingBody,
         position: tooltipTrigger.getAttribute("data-position"),
-        tooltipContent,
+        tooltipContent: existingBody.textContent,
         wrapper: existingWrapper,
       };
     }
