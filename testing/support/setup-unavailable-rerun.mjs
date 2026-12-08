@@ -26,6 +26,10 @@ const failedConclusions = ["failure", "cancelled", "timed_out"];
 // Only a reader job's setup prints the marker; it counts nowhere else.
 export const readerJob = /^screen-reader \(/;
 
+// The workflow whose runs may be rerun, and the events that may start them.
+export const watchedWorkflow = ".github/workflows/accessibility.yml";
+export const trustedEvents = ["push", "workflow_dispatch"];
+
 // jobs: { name, conclusion, log } for every job of the attempt, where `log`
 // is the text of a failed reader job's log. Rerun only when at least one job
 // failed, every failed job is a reader job that printed `marker`, and the
@@ -113,10 +117,24 @@ export function retrying(
 export async function decide({ gh, repository, run, attempt, attempts }) {
   const api = (route, ...flags) =>
     gh(["api", `repos/${repository}/${route}`, ...flags]);
-  const latest = Number(
-    JSON.parse(await api(`actions/runs/${run}`)).run_attempt,
-  );
+  const details = JSON.parse(await api(`actions/runs/${run}`));
+  const latest = Number(details.run_attempt);
   const inspected = attempt || latest;
+  // Only a run of this repository's own accessibility workflow, started by a
+  // push or by hand, can be rerun. A fork can add a workflow with the same
+  // name; its runs have another path, head repository or event.
+  if (
+    details.path !== watchedWorkflow ||
+    details.head_repository?.full_name !== repository ||
+    !trustedEvents.includes(details.event)
+  )
+    return {
+      run: Number(run),
+      attempt: inspected,
+      latest,
+      rerun: false,
+      reason: `run ${run} is not ${watchedWorkflow} from ${repository} on ${trustedEvents.join(" or ")}`,
+    };
   const listed = await api(
     `actions/runs/${run}/attempts/${inspected}/jobs?per_page=100`,
     "--paginate",

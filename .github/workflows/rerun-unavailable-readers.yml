@@ -33,7 +33,7 @@ permissions:
   contents: read
 jobs:
   decide:
-    if: github.repository == 'uswds/uswds' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure')
+    if: github.repository == 'uswds/uswds' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.path == '.github/workflows/accessibility.yml' && github.event.workflow_run.head_repository.full_name == github.repository && contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event)))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

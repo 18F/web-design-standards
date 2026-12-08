@@ -19,6 +19,13 @@ const failed = (name, log = "AssertionError: expected 0 to be 1\n") => ({
 });
 const gate = (conclusion) => ({ name: "accessibility-gate", conclusion });
 
+// What GitHub reports for a run of this repository's own workflow.
+const trustedRun = {
+  path: ".github/workflows/accessibility.yml",
+  head_repository: { full_name: "example/project" },
+  event: "workflow_dispatch",
+};
+
 describe("rerun decision", () => {
   test("reruns when every failed job is a reader job that printed the marker", () => {
     expect(
@@ -150,7 +157,7 @@ describe("reading a run", () => {
           "Command failed: gh api\nunknown flag: --allow-escape-sequences",
         );
       if (/^repos\/[^/]+\/[^/]+\/actions\/runs\/\d+$/.test(route))
-        return JSON.stringify({ run_attempt: latest });
+        return JSON.stringify({ run_attempt: latest, ...trustedRun });
       const listed = route.match(/\/attempts\/(\d+)\/jobs\?per_page=100$/);
       if (listed)
         return jobs[Number(listed[1])]
@@ -316,7 +323,7 @@ describe("transient GitHub errors", () => {
         if (answered <= 2) throw serverError(502);
         const route = args[1];
         if (/\/actions\/runs\/\d+$/.test(route))
-          return JSON.stringify({ run_attempt: 1 });
+          return JSON.stringify({ run_attempt: 1, ...trustedRun });
         if (/\/attempts\/1\/jobs/.test(route))
           return jobs[1].map((job) => JSON.stringify(job)).join("\n");
         return refusedLog;
@@ -354,5 +361,42 @@ describe("transient GitHub errors", () => {
     );
     await expect(other(["api", "x"])).rejects.toThrow("HTTP 404");
     expect(calls).toBe(1);
+  });
+});
+
+describe("untrusted runs", () => {
+  // A run that another workflow, repository or event started is never rerun,
+  // even when its jobs would qualify; its jobs are not read.
+  const decideFor = (details) =>
+    decide({
+      gh: async (args) => {
+        if (args[1].endsWith("/actions/runs/7"))
+          return JSON.stringify({ run_attempt: 1, ...trustedRun, ...details });
+        throw new Error(`unexpected request ${args[1]}`);
+      },
+      repository: "example/project",
+      run: "7",
+      attempt: 0,
+      attempts: 5,
+    });
+
+  test("refuses a run from a fork, another workflow or a pull request", async () => {
+    const reason =
+      "run 7 is not .github/workflows/accessibility.yml from example/project on push or workflow_dispatch";
+    for (const details of [
+      { head_repository: { full_name: "fork/project" } },
+      { path: ".github/workflows/copy.yml" },
+      { event: "pull_request" },
+    ])
+      expect(await decideFor(details)).toMatchObject({
+        rerun: false,
+        reason,
+      });
+  });
+
+  test("accepts a push run of the watched workflow", async () => {
+    await expect(decideFor({ event: "push" })).rejects.toThrow(
+      "unexpected request",
+    );
   });
 });
