@@ -86,7 +86,7 @@ The engine builds every Vitest project and owns the scripts the workflow runs. U
 
 The workflow's choices, and why:
 
-- It runs only when dispatched by hand, because the screen reader jobs take up to an hour on macOS and Windows runners.
+- It runs on each push to `develop` that changes a component or the harness, and when dispatched by hand, never on a pull request, because the screen reader jobs take up to an hour on macOS and Windows runners.
 - Every job runs only in the trusted repository. The reader and Windows contrast lanes also check the runner themselves, so a copied workflow or a local run cannot start a reader or change a desktop setting.
 - USWDS is built once and shared as an artifact, so every machine serves identical assets.
 - The plan job takes each lane's components from the test files on disk, so a new suite needs no workflow change.

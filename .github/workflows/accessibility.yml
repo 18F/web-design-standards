@@ -7,6 +7,23 @@ name: Component accessibility tests
 # every job's evidence into one report for that commit, and the gate requires
 # every job that ran to pass.
 on:
+  # Each change on develop that can affect a component or the harness runs
+  # every lane. Pull requests never run it: the reader and Windows jobs are
+  # costly, and fork pull requests must not reach them.
+  push:
+    branches: [develop]
+    paths:
+      - "packages/**"
+      - "src/**"
+      - "testing/**"
+      - "docs/accessibility/**"
+      - "gulpfile.js"
+      - "tasks/**"
+      - "vite.config*.js"
+      - "webpack.twig.config.js"
+      - "package-lock.json"
+      - "vitest.accessibility*.config.mjs"
+      - ".github/workflows/accessibility.yml"
   workflow_dispatch:
     inputs:
       run_known_bugs:
@@ -141,7 +158,7 @@ jobs:
     # and every system library they need, so no step waits on an apt mirror.
     # workflow.unit.test.mjs keeps the tag in step with package-lock.json.
     container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
       options: --user 1001 --ipc=host --init
     timeout-minutes: 20
     env:
@@ -424,8 +441,7 @@ jobs:
             echo
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
-  # The single status check to require on main. It fails unless every job
-  # above passed or was a test lane the plan gave no components, so adding a
+  # The summary of the run. It fails unless every job above passed or was a test lane the plan gave no components, so adding a
   # job or component never changes the rule.
   accessibility-gate:
     needs:
