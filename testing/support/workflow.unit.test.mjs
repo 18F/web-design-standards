@@ -101,9 +101,11 @@ describe("hosted workflow", () => {
         /^\s+image: mcr\.microsoft\.com\/playwright:(.+)$/gm,
       ),
     ].map(([, tag]) => tag);
-    expect(images).toEqual([
-      `v${lock.packages["node_modules/playwright"].version}-noble`,
-    ]);
+    // The tag names the locked version, and a digest pins the exact image.
+    expect(
+      images.map((image) => image.replace(/@sha256:[0-9a-f]{64}$/, "")),
+    ).toEqual([`v${lock.packages["node_modules/playwright"].version}-noble`]);
+    expect(images[0]).toMatch(/@sha256:[0-9a-f]{64}$/);
   });
 });
 
