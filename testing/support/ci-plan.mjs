@@ -97,7 +97,6 @@ async function main(argv) {
   process.stdout.write(
     [
       `browser=${JSON.stringify(lanes.browser)}`,
-      `screen_reader=${JSON.stringify(lanes.screenReader)}`,
       `screen_reader_macos=${JSON.stringify(lanes.screenReader.filter(({ reader }) => reader === "macos-voiceover"))}`,
       `screen_reader_windows=${JSON.stringify(lanes.screenReader.filter(({ reader }) => reader === "windows-nvda"))}`,
       `windows_contrast=${JSON.stringify(lanes.windowsContrast)}`,
