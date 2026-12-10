@@ -71,6 +71,18 @@ describe("tooltips created or changed after initialization", () => {
     );
   });
 
+  it("updates the tooltip when the title is explicitly set to empty", () => {
+    const trigger = addDynamicTrigger();
+    mouseover(trigger);
+
+    trigger.setAttribute("title", "");
+    mouseover(trigger);
+
+    const bodies = body.querySelectorAll(".usa-tooltip__body");
+    assert.strictEqual(bodies.length, 1);
+    assert.strictEqual(bodies[0].textContent, "");
+  });
+
   it("hides a dynamically created tooltip on mouseleave", () => {
     const trigger = addDynamicTrigger();
     mouseover(trigger);

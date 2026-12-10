@@ -326,7 +326,7 @@ const setUpAttributes = (tooltipTrigger) => {
     if (existingBody) {
       // Only change the text when a new title was provided; running
       // setup again without one must leave the existing text alone
-      if (tooltipContent) {
+      if (tooltipContent !== null) {
         existingBody.textContent = tooltipContent;
       }
       tooltipTrigger.removeAttribute("title");
