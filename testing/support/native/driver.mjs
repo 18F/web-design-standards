@@ -6,8 +6,8 @@ import { normalize } from "#support/native/speech.mjs";
 
 // The reviewed Aloud source. The screen reader jobs check this commit out into
 // ALOUD_DIRECTORY under the project root, and loadAloud refuses anything else.
-export const ALOUD_REPOSITORY = "onequbitaway/aloud";
-export const ALOUD_COMMIT = "1b5b1d5b4fb95d2b1e987aed6b251c578b7f76cd";
+export const ALOUD_REPOSITORY = "IRS-Public/aloud";
+export const ALOUD_COMMIT = "ed5130a52febba955b471c4326cfad3b08d71fe5";
 export const ALOUD_DIRECTORY = ".native-tools/aloud";
 export const READERS = {
   "windows-nvda": { platform: "win32", name: "NVDA" },
