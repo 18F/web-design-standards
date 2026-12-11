@@ -997,13 +997,13 @@ export async function expectFocusPaintedOnFocused(
     throw new Error("Pass either lineEnds or eachLine, not both");
   const outline = await focusedOutline(page);
   const colors = [outline.color, ...alternateColors].map(rgb);
+  expect(outline.style, `Outline style on ${outline.description}`).not.toBe(
+    "none",
+  );
   expect(
     outline.width,
     `Outline width on ${outline.description}`,
   ).toBeGreaterThan(0);
-  expect(outline.style, `Outline style on ${outline.description}`).not.toBe(
-    "none",
-  );
   const lines = outline.lines.filter(({ width }) => width > 0);
   if (lineEnds && lines.length > 1) {
     expectRingAtLineEnds(
