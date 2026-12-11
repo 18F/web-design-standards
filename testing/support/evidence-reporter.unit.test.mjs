@@ -19,4 +19,9 @@ describe("error lines", () => {
     const line = `${"x".repeat(errorLineLimit)}tail`;
     expect(firstErrorLine(line)).toBe(`${"x".repeat(errorLineLimit)}...`);
   });
+
+  test("names an error that has no string message", () => {
+    for (const message of [undefined, null, "", { code: "FIXTURE_OFFLINE" }])
+      expect(firstErrorLine(message)).toBe("Error with no message");
+  });
 });

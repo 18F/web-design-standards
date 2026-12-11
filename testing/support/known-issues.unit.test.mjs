@@ -3,7 +3,11 @@
 // inside Vitest workers need.
 import { createRequire } from "node:module";
 import { describe, expect, test } from "vitest";
-import { componentKnownIssues, sharedKnownIssues } from "./known-issues.mjs";
+import {
+  checkEnvironments,
+  componentKnownIssues,
+  sharedKnownIssues,
+} from "./known-issues.mjs";
 
 describe("known-issue registry", () => {
   // require refuses a module graph with top-level await; see adapter.mjs.
@@ -22,5 +26,30 @@ describe("known-issue registry", () => {
         true,
       );
     }
+  });
+
+  test("accepts all environments or a list of known ones", () => {
+    for (const environments of [
+      "all",
+      ["webkit-touch"],
+      ["macos-voiceover", "windows-nvda"],
+      ["chromium", "windows-contrast"],
+    ])
+      expect(() =>
+        checkEnvironments({ name: "X-OK", environments }),
+      ).not.toThrow();
+  });
+
+  test("rejects a scope that skipsIn would match by substring or not at all", () => {
+    for (const environments of [
+      "webkit-touch",
+      [],
+      ["safari"],
+      undefined,
+      ["webkit", 1],
+    ])
+      expect(() => checkEnvironments({ name: "X-BAD", environments })).toThrow(
+        /^Known issue X-BAD: environments must be "all" or a list of /,
+      );
   });
 });

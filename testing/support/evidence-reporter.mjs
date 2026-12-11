@@ -46,6 +46,8 @@ async function provenance() {
 // report pages that quote it.
 export const errorLineLimit = 300;
 export function firstErrorLine(message) {
+  if (typeof message !== "string" || message === "")
+    return "Error with no message";
   const [line] = message.split("\n");
   return line.length > errorLineLimit
     ? `${line.slice(0, errorLineLimit)}...`

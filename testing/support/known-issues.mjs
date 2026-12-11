@@ -32,7 +32,11 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { root } from "./harness-config.mjs";
-import { directory, trackedComponents } from "./vitest-projects.mjs";
+import {
+  directory,
+  suffixEnvironments,
+  trackedComponents,
+} from "./vitest-projects.mjs";
 
 export const issueKinds = ["core-bug", "platform-gap", "absent-feature"];
 
@@ -66,6 +70,29 @@ export const knownIssues = [
   ...sharedKnownIssues,
   ...Object.values(componentKnownIssues).flat(),
 ];
+
+export const issueEnvironments = [
+  ...new Set(Object.values(suffixEnvironments).flat()),
+  "pwsh",
+  "macos-voiceover",
+  "windows-nvda",
+];
+
+export function checkEnvironments({ name, environments }) {
+  const valid =
+    environments === "all" ||
+    (Array.isArray(environments) &&
+      environments.length > 0 &&
+      environments.every((environment) =>
+        issueEnvironments.includes(environment),
+      ));
+  if (!valid)
+    throw new Error(
+      `Known issue ${name}: environments must be "all" or a list of ${issueEnvironments.join(", ")}; got ${JSON.stringify(environments)}`,
+    );
+}
+
+knownIssues.forEach(checkEnvironments);
 
 export const runKnownBugs = process.env.RUN_KNOWN_BUGS === "1";
 
