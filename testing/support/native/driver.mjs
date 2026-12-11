@@ -161,6 +161,25 @@ export async function loadAloud() {
   };
 }
 
+export const desktopNeedsRecovery = () => timedOutNativeOperation;
+
+export async function startNvdaReader(aloud, nvda, cleanup) {
+  // Register before startup so a partly started reader is also stopped.
+  const stop = () => aloud.nvda.stopNvda(nvda);
+  cleanup.push(stop);
+  try {
+    // Aloud's defaults: two attempts of up to a minute each, since the first
+    // start on a fresh hosted machine has run past 30 seconds, with 15 more
+    // seconds for a timed-out start to settle before its stop.
+    return await aloud.nvda.startNvda({ guidepup: { nvda } });
+  } catch (error) {
+    if (/needs recovery/.test(error.message)) timedOutNativeOperation = true;
+    if (/still pending/.test(error.message))
+      cleanup.splice(cleanup.indexOf(stop), 1);
+    throw error;
+  }
+}
+
 // NVDA is Aloud's driver, which was ported from this file and carries its
 // refinements: it starts NVDA through Guidepup with two attempts, refusing to
 // replace an existing session; types text and a lone punctuation character;
@@ -179,12 +198,7 @@ async function windowsDriver(aloud, cleanup) {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const { nvda } = await aloud.dependencies.webDependency("@guidepup/guidepup");
-  // Register before startup so a partly started reader is also stopped.
-  cleanup.push(() => aloud.nvda.stopNvda(nvda));
-  // Aloud's defaults: two attempts of up to a minute each, since the first
-  // start on a fresh hosted machine has run past 30 seconds, with 15 more
-  // seconds for a timed-out start to settle before its stop.
-  const reader = await aloud.nvda.startNvda({ guidepup: { nvda } });
+  const reader = await startNvdaReader(aloud, nvda, cleanup);
   // Each command settles first: NVDA's capture restarts its own one-second
   // wait on each phrase, so Aloud's settle waits a fixed 1.5 seconds inside
   // its own capture, and the capture's context keeps what it discarded.
@@ -395,7 +409,7 @@ export async function startReader(lane, { sentinelId } = {}) {
       "startReader needs a sentinelId: the id of the element the reader starts on",
     );
   assertHostedReader(lane);
-  if (timedOutNativeOperation) {
+  if (desktopNeedsRecovery()) {
     throw new Error(
       "A native operation timed out; refusing to start another reader in this runner",
     );

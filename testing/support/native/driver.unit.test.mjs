@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   assertHostedReader,
   captureLog,
+  desktopNeedsRecovery,
   isTypedCharacter,
   namesSentinel,
+  startNvdaReader,
   startReader,
 } from "#support/native/driver.mjs";
 
@@ -159,5 +161,57 @@ describe("hosted reader guard", () => {
     expect(guard(hosted, "windows-nvda", "darwin")).toThrow(wrongReader);
     expect(guard(hosted, "windows-nvda", "linux")).toThrow(wrongReader);
     expect(guard(hosted, "linux-orca", "linux")).toThrow(wrongReader);
+  });
+});
+
+describe("NVDA startup ownership", () => {
+  const nvda = { name: "guidepup-nvda" };
+  const fakeAloud = (startNvda) => ({
+    nvda: { startNvda, stopNvda: vi.fn(async () => {}) },
+  });
+
+  test("keeps the stop for a reader that started", async () => {
+    const aloud = fakeAloud(async () => nvda);
+    const cleanup = [];
+    await expect(startNvdaReader(aloud, nvda, cleanup)).resolves.toBe(nvda);
+    expect(cleanup).toHaveLength(1);
+    await cleanup[0]();
+    expect(aloud.nvda.stopNvda).toHaveBeenCalledWith(nvda);
+    expect(desktopNeedsRecovery()).toBe(false);
+  });
+
+  test("keeps the stop after a failed start that settled", async () => {
+    const failure = new AggregateError([], "NVDA did not start in 2 attempts");
+    const cleanup = [];
+    await expect(
+      startNvdaReader(
+        fakeAloud(async () => {
+          throw failure;
+        }),
+        nvda,
+        cleanup,
+      ),
+    ).rejects.toBe(failure);
+    expect(cleanup).toHaveLength(1);
+    expect(desktopNeedsRecovery()).toBe(false);
+  });
+
+  test("drops the stop and refuses later readers when startup is still pending", async () => {
+    const pending = new AggregateError(
+      [],
+      "NVDA startup was still pending 15000 ms after its deadline; dedicated test desktop needs recovery",
+    );
+    const cleanup = [() => "browser.close"];
+    await expect(
+      startNvdaReader(
+        fakeAloud(async () => {
+          throw pending;
+        }),
+        nvda,
+        cleanup,
+      ),
+    ).rejects.toBe(pending);
+    expect(cleanup.map((operation) => operation())).toEqual(["browser.close"]);
+    expect(desktopNeedsRecovery()).toBe(true);
   });
 });
