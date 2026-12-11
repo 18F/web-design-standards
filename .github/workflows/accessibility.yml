@@ -49,8 +49,8 @@ env:
   # Engine: the reviewed Aloud driver the screen reader jobs check out, which
   # testing/support/native/driver.mjs loads only at this commit. The report
   # job checks out the same commit to draft the OpenACRs.
-  ALOUD_REPOSITORY: onequbitaway/aloud
-  ALOUD_COMMIT: 1b5b1d5b4fb95d2b1e987aed6b251c578b7f76cd
+  ALOUD_REPOSITORY: IRS-Public/aloud
+  ALOUD_COMMIT: ed5130a52febba955b471c4326cfad3b08d71fe5
   # USWDS: the build job's artifact, unpacked on every test machine where the
   # design-system adapter, testing/uswds/adapter.mjs, serves it from.
   ASSETS_ARTIFACT: uswds-dist
