@@ -12,6 +12,17 @@ Research date: September 25, 2026. Sources identify requirements, current tool c
 
 Paths are relative to the appropriate repository. The checklist crosswalk trims trailing line whitespace from the site source text. Preserve this snapshot's provenance if a later refresh changes counts.
 
+### Aloud review from `9cb78d8` to `ed5130a`
+
+The [26 commits between the inspected and pinned revisions](https://github.com/IRS-Public/aloud/compare/9cb78d8a6eb96a9dc67541edeb7d17cad5cacaf6...ed5130a52febba955b471c4326cfad3b08d71fe5) were reviewed on December 11, 2026 against what the harness loads:
+
+- **Screen reader drivers** (`src/web/nvda.mjs`, `voiceover.mjs`, `safari.mjs`, `voiceover-setup.mjs`, `dependencies.mjs`): no change. `src/web/config.mjs`, which they import, adds only the `pngjs` 7.0.0 version pin.
+- **OpenACR engine** (`src/acr/`): no change. The `aloud acr` command the report job runs is unchanged; `bin/aloud.mjs` adds only the Android interaction and readiness commands and an iOS simulator flag.
+- **Web checks** (`src/web/color.mjs`, `pixels.mjs`, `paint.mjs`, `focus-ring.mjs`, `target-size.mjs`, `forced-colors.mjs`): new. `testing/support/color.mjs`, `forced-colors.mjs`, `pixels.mjs` and `target-size.mjs` import them. Each is a pure measurement over computed styles, element boxes or decoded screenshots, with its own unit tests and Chromium smoke tests in Aloud.
+- **Not used by the harness**: Android TalkBack readiness and interaction evidence, iOS simulator selection and VoiceOver capture, report regeneration checks, the package's move to `onequbitaway/aloud` and back to the `@irs-public/aloud` name, npm publishing, and workflow and Dependabot changes.
+
+The harness installs the package from GitHub at `ed5130a` and checks out the same commit for the screen reader drivers; `testing/support/native/driver.mjs` refuses any other revision.
+
 The 50-criterion seed came from prior local `research/accessibility-automation/acceptance-grid.csv`, SHA-256 `ed780a8b328f4b55c57961fa49ff2e4e54f2a5402ba603c4035779ae967f7d95`. Only requirement descriptions and methods were reused; old owners, result totals and approval states were not imported. The new catalog adds profile membership, optional criteria, official baseline IDs, and current interpretation. All 56 individual Understanding source URLs were retrieved successfully. Successful retrieval is not independent mapping approval.
 
 ## Standards and methodology
