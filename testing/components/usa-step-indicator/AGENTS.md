@@ -1,0 +1,5 @@
+# usa-step-indicator agent notes
+
+Learnings about this component's suite. Add new ones here, never in the root `AGENTS.md`. Shared conventions: [docs/harness-conventions.md](../../../docs/harness-conventions.md).
+
+- Step indicator ships no script and has nothing to focus, so it has no keyboard, pointer or touch checks, and its status checks (`SI-L01`, `SI-N04`) run on the fixture-owned multi-step form example. Its labels are `display: none` below 640px, so label checks run at 1280px only, and checks at 320px skip the labels, where every list item is blank. Its native tests walk the screen reader cursor and give the word "current" to the step whose text the same cursor action speaks; `SI-N05` asserts the list role, which WebKit drops from the `list-style: none` segment list, so it carries the `SI-VOICEOVER-UNSTYLED-LIST` platform gap in VoiceOver. `paint.mjs` holds the bar, counter circle and completed status paint checks that the visual and Windows tests share; the completed status check swaps the completed class off, as `usa-in-page-navigation`'s forced-colors current state check does.
