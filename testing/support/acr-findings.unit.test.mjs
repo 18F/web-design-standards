@@ -216,6 +216,33 @@ describe("failures", () => {
     ]);
   });
 
+  test("leave a suspected defect nobody has confirmed for a person, without naming it", () => {
+    const [finding] = findingsFor(
+      [
+        row("4.1.2", "awaiting-triage", [
+          check("CB-S05", "awaiting-triage", {
+            issues: ["CB-STATE-MISSING"],
+          }),
+        ]),
+      ],
+      {
+        issues: [
+          {
+            name: "CB-STATE-MISSING",
+            kind: "core-bug",
+            summary: "The mixed state is not announced.",
+          },
+        ],
+      },
+    );
+    expect(finding.status).toBe("untested");
+    expect(finding).not.toHaveProperty("issues");
+    expect(finding).not.toHaveProperty("failingShare");
+    expect(finding.notes).toContain(
+      "A test for this criterion is switched off for a suspected defect that the maintainers have not confirmed; see the harness requirements report",
+    );
+  });
+
   test("name each known issue with its kind and summary from the registry", () => {
     const [finding] = findingsFor(
       [
@@ -230,6 +257,7 @@ describe("failures", () => {
             name: "CB-STATE-MISSING",
             kind: "core-bug",
             summary: "The mixed state is not announced.",
+            issue: "https://github.com/uswds/uswds/issues/1",
           },
         ],
       },

@@ -4,7 +4,10 @@
 import { createRequire } from "node:module";
 import { describe, expect, test } from "vitest";
 import {
+  awaitsTriage,
   checkEnvironments,
+  checkIssueLink,
+  isConfirmedDefect,
   componentKnownIssues,
   sharedKnownIssues,
 } from "./known-issues.mjs";
@@ -50,6 +53,33 @@ describe("known-issue registry", () => {
     ])
       expect(() => checkEnvironments({ name: "X-BAD", environments })).toThrow(
         /^Known issue X-BAD: environments must be "all" or a list of /,
+      );
+  });
+
+  test("a core bug is confirmed only once it links a GitHub issue", () => {
+    const issue = "https://github.com/uswds/uswds/issues/7100";
+    expect(awaitsTriage({ kind: "core-bug" })).toBe(true);
+    expect(isConfirmedDefect({ kind: "core-bug" })).toBe(false);
+    expect(awaitsTriage({ kind: "core-bug", issue })).toBe(false);
+    expect(isConfirmedDefect({ kind: "core-bug", issue })).toBe(true);
+    expect(awaitsTriage({ kind: "platform-gap" })).toBe(false);
+    expect(() =>
+      checkIssueLink({ name: "X-OK", kind: "core-bug", issue }),
+    ).not.toThrow();
+  });
+
+  test("rejects an issue link that is not a GitHub issue on a core bug", () => {
+    for (const entry of [
+      { kind: "core-bug", issue: "uswds/uswds#7100" },
+      { kind: "core-bug", issue: "https://github.com/uswds/uswds/pull/7100" },
+      { kind: "core-bug", issue: "" },
+      {
+        kind: "platform-gap",
+        issue: "https://github.com/uswds/uswds/issues/7100",
+      },
+    ])
+      expect(() => checkIssueLink({ name: "X-BAD", ...entry })).toThrow(
+        /^Known issue X-BAD: issue must be the GitHub issue URL/,
       );
   });
 });

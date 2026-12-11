@@ -2,6 +2,7 @@
 // splits that run into one evidence file per job. It also tracks components
 // whose tests are not written yet.
 import { describe, expect, test } from "vitest";
+import { knownIssues } from "./known-issues.mjs";
 import {
   buildReport,
   renderReport,
@@ -128,7 +129,7 @@ describe("components without tests", () => {
     );
     expect(Object.keys(files)).toEqual(["README.md", "sample-widget.md"]);
     expect(files["README.md"]).toContain(
-      "| [Sample widget](sample-widget.md) | Not started | Gaps | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 1 | 0 |",
+      "| [Sample widget](sample-widget.md) | Not started | Gaps | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 1 | 0 |",
     );
     expect(files["sample-widget.md"]).toContain(
       "## Requirements not reviewed yet",
@@ -460,20 +461,43 @@ describe("check results", () => {
     expect(check).toMatchObject({ status: "failing", absentIn: [] });
   });
 
-  test("a core bug is reported as not met", () => {
-    const built = report(
+  const coreBugRun = () =>
+    report(
       run([
         result("chromium", "skipped", ["RB-ARIA-DISABLED"]),
         result("firefox", "skipped", ["RB-ARIA-DISABLED"]),
         result("webkit", "skipped", ["RB-ARIA-DISABLED"]),
       ]),
     );
+
+  test("a core bug nobody has confirmed awaits triage instead of reading as a defect", () => {
+    const built = coreBugRun();
     const { criterion, check } = radioOf(built);
-    expect(check.status).toBe("known-issue");
-    expect(criterion.status).toBe("not-met-known-issue");
-    expect(renderReport(built)["radio.md"]).toContain(
-      "- **Type:** USWDS defect, in every environment.",
+    expect(check.status).toBe("awaiting-triage");
+    expect(criterion.status).toBe("awaiting-triage");
+    const page = renderReport(built)["radio.md"];
+    expect(page).toContain(
+      "- **Type:** Suspected USWDS defect, awaiting triage by the maintainers, in every environment.",
     );
+    expect(page).not.toContain("- **Issue:**");
+  });
+
+  test("a confirmed core bug with a filed issue is reported as not met", () => {
+    const entry = knownIssues.find(({ name }) => name === "RB-ARIA-DISABLED");
+    entry.issue = "https://github.com/uswds/uswds/issues/1";
+    try {
+      const built = coreBugRun();
+      const { criterion, check } = radioOf(built);
+      expect(check.status).toBe("known-issue");
+      expect(criterion.status).toBe("not-met-known-issue");
+      const page = renderReport(built)["radio.md"];
+      expect(page).toContain("- **Type:** USWDS defect, in every environment.");
+      expect(page).toContain(
+        "- **Issue:** https://github.com/uswds/uswds/issues/1",
+      );
+    } finally {
+      delete entry.issue;
+    }
   });
 
   test("a filtered skip outside the issue's environments is not an issue skip", () => {
@@ -958,7 +982,7 @@ describe("honest results", () => {
       "## Requirements not triggered (triaged)",
     );
     expect(files["README.md"]).toContain(
-      "| [Radio](radio.md) | Written | Met | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |",
+      "| [Radio](radio.md) | Written | Met | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |",
     );
   });
 
