@@ -1,0 +1,458 @@
+name: Component accessibility tests
+# Runs only when dispatched by hand, on the branch or tag chosen at dispatch,
+# because the screen reader jobs take up to an hour on macOS and Windows
+# runners. A run tests one commit everywhere: desktop and emulated browsers,
+# VoiceOver on macOS, NVDA on Windows and Windows high contrast, optionally
+# narrowed to named components; the plan job decides. The report job joins
+# every job's evidence into one report for that commit, and the gate requires
+# every job that ran to pass.
+on:
+  # Each change on develop that can affect a component or the harness runs
+  # every lane. Pull requests never run it: the reader and Windows jobs are
+  # costly, and fork pull requests must not reach them.
+  push:
+    branches: [develop]
+    paths:
+      - "packages/**"
+      - "src/**"
+      - "testing/**"
+      - "docs/accessibility/**"
+      - "gulpfile.js"
+      - "tasks/**"
+      - "vite.config*.js"
+      - "webpack.twig.config.js"
+      - "package-lock.json"
+      - "vitest.accessibility*.config.mjs"
+      - ".github/workflows/accessibility.yml"
+  workflow_dispatch:
+    inputs:
+      run_known_bugs:
+        description: Run deferred core-bug and platform-gap assertions (may fail)
+        type: boolean
+        default: false
+      test_pattern:
+        description: Optional Vitest test-name pattern for a focused run
+        type: string
+        default: ""
+      components:
+        description: Optional comma-separated components to test (blank for all)
+        type: string
+        default: ""
+# Settings each job reads. The harness, plan and build jobs name the
+# repository in their conditions, which cannot read these, and every other job
+# needs one of them. testing/support/workflow.unit.test.mjs keeps these
+# settings and that repository in step with the engine and the harness
+# configuration.
+env:
+  RUN_KNOWN_BUGS: ${{ inputs.run_known_bugs && '1' || '0' }}
+  TEST_NAME_PATTERN: ${{ inputs.test_pattern }}
+  # Engine: the reviewed Aloud driver the screen reader jobs check out, which
+  # testing/support/native/driver.mjs loads only at this commit. The report
+  # job checks out the same commit to draft the OpenACRs.
+  ALOUD_REPOSITORY: IRS-Public/aloud
+  ALOUD_COMMIT: ed5130a52febba955b471c4326cfad3b08d71fe5
+  # USWDS: the build job's artifact, unpacked on every test machine where the
+  # design-system adapter, testing/uswds/adapter.mjs, serves it from.
+  ASSETS_ARTIFACT: uswds-dist
+  ASSETS_DIRECTORY: dist/
+permissions:
+  contents: read
+concurrency:
+  group: accessibility-${{ github.ref }}-${{ inputs.run_known_bugs && 'known-bugs' || 'regression' }}
+  # A run in progress always finishes, with at most one newer run of the group
+  # waiting behind it: a later dispatch replaces the waiting run.
+  cancel-in-progress: false
+jobs:
+  # Static conventions and requirement traceability for every component suite,
+  # plus the harness's own helper tests. No browsers needed.
+  harness:
+    if: github.repository == 'uswds/uswds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check test conventions and traceability
+        env:
+          ACCESSIBILITY_RESULTS_DIR: test-results/harness
+        run: npx vitest run --config vitest.accessibility.config.mjs --project harness/unit
+      # Runs the Windows contrast guard script with the pwsh that GitHub's
+      # Linux runners have. It changes no setting.
+      - name: Check the Windows contrast guard script
+        env:
+          ACCESSIBILITY_RESULTS_DIR: test-results/harness-pwsh
+        run: npx vitest run --config vitest.accessibility-windows.config.mjs --project harness/pwsh
+      - name: Keep standard test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: harness-results
+          path: test-results/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+  # Chooses each lane's components from the test files on disk; see
+  # testing/support/ci-plan.mjs. Needs only Node, so no npm install.
+  plan:
+    if: github.repository == 'uswds/uswds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      browser: ${{ steps.plan.outputs.browser }}
+      screen_reader: ${{ steps.plan.outputs.screen_reader }}
+      windows_contrast: ${{ steps.plan.outputs.windows_contrast }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+      - name: Choose the components each lane tests
+        id: plan
+        shell: bash
+        env:
+          COMPONENTS: ${{ inputs.components }}
+        run: node testing/support/ci-plan.mjs --components "$COMPONENTS" | tee -a "$GITHUB_OUTPUT"
+  # Builds USWDS once so every test machine serves identical assets, and runs
+  # the upstream unit tests once as a check that the source still works.
+  build:
+    if: github.repository == 'uswds/uswds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: npm run test:unit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ env.ASSETS_ARTIFACT }}
+          path: ${{ env.ASSETS_DIRECTORY }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+  # Artifacts carry no attempt number and overwrite on re-run, so re-running a
+  # failed job replaces its evidence and the report still covers every job.
+  browser:
+    needs: [plan, build]
+    if: needs.plan.outputs.browser != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        component: ${{ fromJSON(needs.plan.outputs.browser) }}
+    runs-on: ubuntu-24.04
+    # Playwright's image for the locked Playwright version holds the browsers
+    # and every system library they need, so no step waits on an apt mirror.
+    # workflow.unit.test.mjs keeps the tag in step with package-lock.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --user 1001 --ipc=host --init
+    timeout-minutes: 20
+    env:
+      COMPONENT: ${{ matrix.component }}
+      ACCESSIBILITY_RESULTS_DIR: test-results/${{ matrix.component }}-browser
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # A second attempt covers a dropped connection during the download.
+      - id: dist
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ env.ASSETS_ARTIFACT }}
+          path: ${{ env.ASSETS_DIRECTORY }}
+      - if: steps.dist.outcome == 'failure'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ env.ASSETS_ARTIFACT }}
+          path: ${{ env.ASSETS_DIRECTORY }}
+      - name: Run component actions and assertions
+        run: npx vitest run --config vitest.accessibility.config.mjs --project "$COMPONENT/*" ${TEST_NAME_PATTERN:+-t "$TEST_NAME_PATTERN"}
+      - name: Keep standard test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ matrix.component }}-browser
+          path: test-results/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+  screen-reader:
+    needs: [plan, build]
+    if: needs.plan.outputs.screen_reader != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.screen_reader) }}
+    runs-on: ${{ matrix.reader == 'windows-nvda' && 'windows-2025' || 'macos-15' }}
+    timeout-minutes: 50
+    env:
+      COMPONENT: ${{ matrix.component }}
+      ACCESSIBILITY_NATIVE_READER: ${{ matrix.reader }}
+      ACCESSIBILITY_RESULTS_DIR: test-results/${{ matrix.component }}-${{ matrix.reader }}
+      NATIVE_DESKTOP_ALLOWED: "1"
+      ALOUD_ALLOW_NATIVE_DESKTOP: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # A second attempt covers a dropped connection during the download.
+      - id: dist
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ env.ASSETS_ARTIFACT }}
+          path: ${{ env.ASSETS_DIRECTORY }}
+      - if: steps.dist.outcome == 'failure'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ env.ASSETS_ARTIFACT }}
+          path: ${{ env.ASSETS_DIRECTORY }}
+      - name: Check out pinned Aloud driver
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ env.ALOUD_REPOSITORY }}
+          ref: ${{ env.ALOUD_COMMIT }}
+          path: .native-tools/aloud
+          persist-credentials: false
+      - name: Install reader tooling
+        run: |
+          npm ci --prefix .native-tools/aloud --ignore-scripts --no-audit --no-fund
+          npm ci --prefix testing/support/native/tools --ignore-scripts --no-audit --no-fund
+      # setup.mjs allows two Guidepup setup attempts of up to 5 minutes each,
+      # then install and cleanup.
+      - name: Set up the disposable desktop
+        working-directory: .native-tools/aloud
+        timeout-minutes: 15
+        run: |
+          node ../../testing/support/native/setup.mjs
+          if [[ "$ACCESSIBILITY_NATIVE_READER" == windows-nvda ]]; then
+            node node_modules/playwright/cli.js install chromium
+          else
+            defaults write com.apple.Safari AllowJavaScriptFromAppleEvents -bool true
+            # Tab must reach buttons, checkboxes and links. Full keyboard
+            # access covers controls. Safari ignored its tab-to-links
+            # preference under every key, in its sandbox container too, so
+            # the driver sends Option+Tab, which reaches links while that
+            # preference is off. It is left unset and logged.
+            defaults write NSGlobalDomain AppleKeyboardUIMode -int 2
+            for preference in \
+              "NSGlobalDomain AppleKeyboardUIMode" \
+              "com.apple.Safari WebKitPreferences.tabsToLinks" \
+              "com.apple.Safari WebKitTabToLinksPreferenceKey" \
+              "com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2TabsToLinks"; do
+              read -r domain key <<< "$preference"
+              echo "$domain $key = $(defaults read "$domain" "$key" 2>/dev/null || echo unset)"
+            done
+          fi
+      - name: Assert component speech and state
+        run: npm run test:accessibility:native -- --project "$COMPONENT/native" ${TEST_NAME_PATTERN:+-t "$TEST_NAME_PATTERN"}
+      - name: Keep standard test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ matrix.component }}-${{ matrix.reader }}
+          path: test-results/
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 90
+  windows-contrast:
+    needs: [plan, build]
+    if: needs.plan.outputs.windows_contrast != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        component: ${{ fromJSON(needs.plan.outputs.windows_contrast) }}
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      ACCESSIBILITY_WINDOWS_CONTRAST: "1"
+      COMPONENT: ${{ matrix.component }}
+      ACCESSIBILITY_RESULTS_DIR: test-results/${{ matrix.component }}-windows-contrast
+      NATIVE_DESKTOP_ALLOWED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install Playwright browsers
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install chromium && exit 0
+            echo "Playwright install attempt $attempt failed"
+            (( attempt < 3 )) && sleep 30
+          done
+          exit 1
+      # A second attempt covers a dropped connection during the download.
+      - id: dist
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ env.ASSETS_ARTIFACT }}
+          path: ${{ env.ASSETS_DIRECTORY }}
+      - if: steps.dist.outcome == 'failure'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ env.ASSETS_ARTIFACT }}
+          path: ${{ env.ASSETS_DIRECTORY }}
+      - name: Assert actual Windows contrast palettes
+        shell: bash
+        run: npm run test:accessibility:windows -- --project "$COMPONENT/windows-contrast" ${TEST_NAME_PATTERN:+-t "$TEST_NAME_PATTERN"}
+      - name: Restore disposable desktop contrast settings
+        if: always()
+        run: powershell -NoProfile -File testing/support/windows-contrast.ps1 -Action Restore -StateFile "$env:RUNNER_TEMP\accessibility-$($env:COMPONENT)-contrast-state.json"
+      - name: Keep standard test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ matrix.component }}-windows-contrast
+          path: test-results/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+  # One human-readable report for this commit, built from every job's
+  # evidence. A job that produced no evidence is listed as not in this run.
+  report:
+    needs: [plan, build, browser, screen-reader, windows-contrast]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # A second attempt covers a dropped connection during the download.
+      - id: evidence
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: evidence-*
+          path: evidence/
+      - if: steps.evidence.outcome == 'failure'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: evidence-*
+          path: evidence/
+      - name: Write the requirements report
+        run: node testing/support/requirements-report.mjs evidence/*/*/evidence.json --out requirements-report > "$RUNNER_TEMP/summary.md"
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: requirements-report
+          path: requirements-report/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+      # The summary cannot link to the other report pages, so it names the
+      # artifact that holds them.
+      - name: Summarize the requirements report
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          {
+            echo "Each component's page is in the [requirements-report artifact]($ARTIFACT_URL). Download and unzip it, then open README.md."
+            echo
+            cat "$RUNNER_TEMP/summary.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Aloud, at the commit the screen reader jobs check out, drafts one
+      # OpenACR per component from the report, with its own level policy.
+      # Every run checks that the report still converts; only a run of every
+      # component and test keeps the drafts, because a narrowed run leaves the
+      # other components' rows without evidence. Runs with known bugs switched
+      # on are never drafted: their known defects fail with no issue named.
+      - name: Check out pinned Aloud
+        if: env.RUN_KNOWN_BUGS != '1'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ env.ALOUD_REPOSITORY }}
+          ref: ${{ env.ALOUD_COMMIT }}
+          path: .native-tools/aloud
+          persist-credentials: false
+      - name: Draft an OpenACR for each component
+        if: env.RUN_KNOWN_BUGS != '1'
+        run: |
+          npm ci --prefix .native-tools/aloud --ignore-scripts --no-audit --no-fund
+          node testing/support/acr-findings.mjs requirements-report/report.json findings
+          mkdir -p openacr
+          for findings in findings/*.json; do
+            component=$(basename "$findings" .json)
+            node .native-tools/aloud/bin/aloud.mjs acr --findings "$findings" \
+              --out "openacr/uswds-$component-acr-draft.yaml" \
+              --step-summary "$RUNNER_TEMP/acr-summary.md" > /dev/null
+          done
+          cp -r findings openacr/findings
+      - id: drafts
+        if: env.RUN_KNOWN_BUGS != '1' && inputs.components == '' && inputs.test_pattern == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: openacr-drafts
+          path: openacr/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+      - name: Summarize the drafts
+        if: steps.drafts.outcome == 'success'
+        env:
+          ARTIFACT_URL: ${{ steps.drafts.outputs.artifact-url }}
+        run: |
+          {
+            echo "## Draft OpenACRs"
+            echo
+            echo "One draft per component, with the findings each was built from, is in the [openacr-drafts artifact]($ARTIFACT_URL). Each is a starting point for a Section 508 office, not a conformance claim."
+            echo
+            echo "<details><summary>Level counts per component</summary>"
+            echo
+            cat "$RUNNER_TEMP/acr-summary.md"
+            echo
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+  # The summary of the run. It fails unless every job above passed or was a test lane the plan gave no components, so adding a
+  # job or component never changes the rule.
+  accessibility-gate:
+    needs:
+      [harness, plan, build, browser, screen-reader, windows-contrast, report]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e '.plan.outputs as $plan | {"browser": "browser", "screen-reader": "screen_reader", "windows-contrast": "windows_contrast"} as $lanes | to_entries | all(.value.result == "success" or (.value.result == "skipped" and $lanes[.key] != null and $plan[$lanes[.key]] == "[]"))' > /dev/null

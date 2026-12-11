@@ -520,6 +520,7 @@ We use the following tools to ensure USWDS is accessible:
 - [ANDI](https://www.ssa.gov/accessibility/andi/help/install.html)
 - [Axe core](https://www.deque.com/axe/)
 - [Axe dev tools](https://chrome.google.com/webstore/detail/axe-devtools-web-accessib/lhdoppojpmngadmnindnejefpokejbdd?hl=en-US)
+- The [component accessibility test harness](https://github.com/uswds/uswds/blob/develop/testing/README.md), which maps each component to Section 508 and WCAG criteria and tests them in desktop and touch browsers, real browser zoom, VoiceOver, NVDA and Windows high contrast
 
 If you find any issues with USWDS's accessibility conformance, please create an issue in our GitHub repo or send us an email at [uswds@gsa.gov](mailto:uswds@gsa.gov). We prioritize accessibility issues. See [the Accessibility page of our website](https://designsystem.digital.gov/documentation/accessibility/) for more information.
 
