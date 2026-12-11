@@ -33,8 +33,10 @@ import {
 import { criteriaSummaries } from "./criteria-summaries.mjs";
 import { config, root } from "./harness-config.mjs";
 import {
+  awaitsTriage,
   evidenceTagNames,
   harnessTagNames,
+  isConfirmedDefect,
   knownIssues,
   skipsIn,
 } from "./known-issues.mjs";
@@ -279,8 +281,10 @@ function checkStatus(tests, declared, crashes, knownBugsEnabled) {
   let status;
   if (failed.length || crashes.length) status = "failing";
   else if (evidence.length === 0) status = "no-evidence";
-  else if (issues.some((name) => issuesByName[name].kind === "core-bug"))
+  else if (issues.some((name) => isConfirmedDefect(issuesByName[name])))
     status = "known-issue";
+  else if (issues.some((name) => awaitsTriage(issuesByName[name])))
+    status = "awaiting-triage";
   else if (issues.length) status = "platform-gap";
   else if (passed.length === 0) status = "not-run";
   else if (missingIn.length || skippedIn.length) status = "partial";
@@ -314,6 +318,7 @@ function checkStatus(tests, declared, crashes, knownBugsEnabled) {
 const checkOrder = [
   "failing",
   "known-issue",
+  "awaiting-triage",
   "platform-gap",
   "no-evidence",
   "partial",
@@ -322,6 +327,7 @@ const checkOrder = [
 const criterionFor = {
   failing: "not-met",
   "known-issue": "not-met-known-issue",
+  "awaiting-triage": "awaiting-triage",
   "platform-gap": "platform-limitation",
   "no-evidence": "incomplete",
   partial: "incomplete",
@@ -384,6 +390,7 @@ const verdicts = [
   [
     "gaps",
     [
+      "awaiting-triage",
       "platform-limitation",
       "incomplete",
       "partly-tested",
@@ -672,6 +679,10 @@ export const results = {
     label: "Known defect",
     meaning: `${config.project} does not meet this requirement yet. The cause is known and described under "Known defects and limitations". Its test is switched off until the fix lands, so it cannot block unrelated work, and it switches back on once the defect is fixed.`,
   },
+  "awaiting-triage": {
+    label: "Awaiting triage",
+    meaning: `A test for this requirement found a suspected ${config.project} defect that the maintainers have not confirmed yet. Its test is switched off until they confirm it and file a GitHub issue, or find it is not a defect, so the requirement is not evaluated until then. The suspected cause is described under "Known defects and limitations".`,
+  },
   "platform-limitation": {
     label: "Not verified: platform limitation",
     meaning: `A test for this requirement is switched off in a browser or screen reader because of a limitation in that browser or reader, not a ${config.project} defect, so the requirement cannot be verified there. The limitation is described under "Known defects and limitations". Everything else that ran passed.`,
@@ -749,6 +760,8 @@ const scopeNotes = {
     "Tested on a sample page that uses the component; each site still checks its own pages.",
   "device-emulation": "Tested with emulated phones, not physical devices.",
 };
+
+const suspectedDefect = `Suspected ${config.project} defect, awaiting triage by the maintainers`;
 
 const kindNames = {
   "core-bug": `${config.project} defect`,
@@ -873,6 +886,8 @@ function describeOutcome(check) {
       return `Failed (${testResults(check.failed)})${passedElsewhere}.`;
     case "known-issue":
       return `Switched off for known defect ${check.issues.join(", ")}${passedElsewhere}.`;
+    case "awaiting-triage":
+      return `Switched off for suspected defect ${check.issues.join(", ")}, awaiting triage${passedElsewhere}.`;
     case "platform-gap":
       return `Switched off in ${environmentList(check.blockedIn)} for platform limitation ${check.issues.join(", ")}${passedElsewhere}.`;
     case "no-evidence":
@@ -913,6 +928,10 @@ function describeCriterion(criterion) {
   else if (status === "not-met-known-issue") {
     const issues = [...new Set(checks.flatMap((c) => c.issues))];
     text = `Blocked by known defect ${issues.map((name) => `[${name}](#${anchor(name)})`).join(", ")}.${others}`;
+  } else if (status === "awaiting-triage") {
+    const suspected = checks.filter((c) => c.status === "awaiting-triage");
+    const issues = [...new Set(suspected.flatMap((c) => c.issues))];
+    text = `Not evaluated: suspected defect ${issues.map((name) => `[${name}](#${anchor(name)})`).join(", ")} awaits triage.${others}`;
   } else if (status === "platform-limitation") {
     const blocked = checks.filter((c) => c.status === "platform-gap");
     const issues = [...new Set(blocked.flatMap((c) => c.issues))];
@@ -1060,7 +1079,8 @@ function renderComponent(
         "",
         `<a id="${anchor(issueName)}"></a>**${issueName}.** ${issue.summary}`,
         "",
-        `- **Type:** ${kindNames[issue.kind] ?? issue.kind}, in ${issueWhere(issue)}.`,
+        `- **Type:** ${awaitsTriage(issue) ? suspectedDefect : (kindNames[issue.kind] ?? issue.kind)}, in ${issueWhere(issue)}.`,
+        ...(issue.issue ? [`- **Issue:** ${issue.issue}`] : []),
         ...(affected.length
           ? [
               `- **Blocks:** ${affected.map((criterion) => `${criterion.criterion} ${criterion.name}`).join("; ")}.`,

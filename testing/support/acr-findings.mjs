@@ -18,7 +18,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "./harness-config.mjs";
-import { knownIssues } from "./known-issues.mjs";
+import { awaitsTriage, knownIssues } from "./known-issues.mjs";
 import { componentName, siteContentMarker } from "./requirements-report.mjs";
 
 // Report criterion status to findings status. Anything else throws, so a new
@@ -35,6 +35,9 @@ export const STATUS_MAP = Object.freeze({
   "partly-tested": "partly-tested",
   "not-met": "failing",
   "not-met-known-issue": "known-defect",
+  // A suspected defect nobody has confirmed proves nothing either way, so the
+  // draft leaves the criterion for a person.
+  "awaiting-triage": "untested",
   "platform-limitation": "platform-limitation",
   incomplete: "incomplete",
   untested: "untested",
@@ -150,7 +153,11 @@ function toFinding(row, issuesByName) {
   const finding = { criterion: row.criterion, component: "web", status };
   if (status === "failing" || status === "known-defect")
     finding.failingShare = failingShare(row.checks);
-  const names = [...new Set(row.checks.flatMap((check) => check.issues))];
+  const names = [
+    ...new Set(row.checks.flatMap((check) => check.issues)),
+  ].filter(
+    (id) => !(issuesByName.get(id) && awaitsTriage(issuesByName.get(id))),
+  );
   if (names.length) {
     finding.issues = names.map((id) => {
       const known = issuesByName.get(id);
@@ -161,6 +168,10 @@ function toFinding(row, issuesByName) {
     });
   }
   const notes = row.reason ? reasonNotes(row) : [];
+  if (row.status === "awaiting-triage")
+    notes.push(
+      "A test for this criterion is switched off for a suspected defect that the maintainers have not confirmed; see the harness requirements report",
+    );
   if (row.status === "awaiting-review")
     notes.push(
       "The tests keep the wording as written; whether it is clear awaits a person's review",

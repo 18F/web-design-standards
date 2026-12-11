@@ -25,6 +25,10 @@
 // summary:      one plain-language sentence for the requirements report, written
 //               for readers who are not accessibility specialists.
 // description:  the technical cause, for the engineer who fixes it.
+// issue:        for a core-bug, the GitHub issue a maintainer filed after
+//               confirming the defect. Until it has one, the report shows the
+//               core-bug as a suspected defect awaiting triage, and the OpenACR
+//               drafts leave its criteria not evaluated.
 //
 // Set RUN_KNOWN_BUGS=1 to run every tagged test. Remove an entry, and its tags,
 // once the defect is fixed; the test then gates regressions like any other.
@@ -92,7 +96,25 @@ export function checkEnvironments({ name, environments }) {
     );
 }
 
-knownIssues.forEach(checkEnvironments);
+const issueUrl = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+$/;
+
+export function checkIssueLink({ name, kind, issue }) {
+  if (issue === undefined) return;
+  if (kind !== "core-bug" || typeof issue !== "string" || !issueUrl.test(issue))
+    throw new Error(
+      `Known issue ${name}: issue must be the GitHub issue URL of a confirmed core-bug; got ${JSON.stringify(issue)}`,
+    );
+}
+
+export const isConfirmedDefect = ({ kind, issue }) =>
+  kind === "core-bug" && Boolean(issue);
+
+export const awaitsTriage = ({ kind, issue }) => kind === "core-bug" && !issue;
+
+for (const issue of knownIssues) {
+  checkEnvironments(issue);
+  checkIssueLink(issue);
+}
 
 export const runKnownBugs = process.env.RUN_KNOWN_BUGS === "1";
 
