@@ -1,0 +1,5 @@
+# usa-button-group agent notes
+
+Learnings about this component's suite. Add new ones here, never in the root `AGENTS.md`. Shared conventions: [docs/harness-conventions.md](../../../docs/harness-conventions.md).
+
+- Button group segments overlap by design: below mobile-lg each segment is a stroke wider than its item and the last pulls back a whole stroke, so the fit check allows two 2px strokes of overlap there and one at 480px and wider; the target size check needs no allowance. Its suite runs the shared focus ring, contrast and stroke drivers with its own selectors, sentinel and names, runs the shared activation drivers in `#support/activation.mjs` with the button suite's recorders, samples ring contrast with box coverage (`coverage: "boxes"`) because stacked segmented groups sit exactly the ring's reach apart, and builds its speech parser with `createControlSpeech` from `native/speech.mjs`. The first segmented group's filled Map segment is treated as the current choice, exposed by `aria-pressed` or `aria-current`.
