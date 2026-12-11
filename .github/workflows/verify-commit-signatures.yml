@@ -1,10 +1,12 @@
 name: Verify commit signatures
 
-# pull_request_target runs in the base-repo context, giving the GITHUB_TOKEN
-# write access to labels and comments even for PRs from forks. We never check
-# out PR code here, so there is no supply-chain risk from the fork.
+# This runs on pull_request, because GitHub restricts the privileged
+# base-repo trigger on public repos. For PRs from forks the GITHUB_TOKEN is read-only, so the comment
+# and label steps only run when the PR branch lives in this repo. The verdict
+# does not depend on them: the final step fails the job and lists the
+# unverified commits in the job summary for every PR.
 on:
-  pull_request_target:
+  pull_request:
 
 permissions:
   contents: read       # list PR commits via gh api
@@ -12,6 +14,7 @@ permissions:
 
 jobs:
   check-signatures:
+    name: Verify commit signatures
     runs-on: ubuntu-latest
     steps:
       - name: Check verification status of all PR commits
@@ -37,18 +40,19 @@ jobs:
               "- `" + (.sha[:7]) + "` — " + (.commit.message | split("\n")[0])
             ')
 
-          echo "unverified_list<<EOF" >> "$GITHUB_OUTPUT"
-          echo "$UNVERIFIED" >> "$GITHUB_OUTPUT"
-          echo "EOF" >> "$GITHUB_OUTPUT"
-
-          if [ -z "$UNVERIFIED" ]; then
-            echo "all_verified=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "all_verified=false" >> "$GITHUB_OUTPUT"
-          fi
+          {
+            echo "unverified_list<<EOF"
+            echo "$UNVERIFIED"
+            echo "EOF"
+            if [ -z "$UNVERIFIED" ]; then
+              echo "all_verified=true"
+            else
+              echo "all_verified=false"
+            fi
+          } >> "$GITHUB_OUTPUT"
 
       - name: Post reminder comment
-        if: steps.check.outputs.all_verified == 'false'
+        if: github.event.pull_request.head.repo.full_name == github.repository && steps.check.outputs.all_verified == 'false'
         uses: marocchino/sticky-pull-request-comment@0ea0beb66eb9baf113663a64ec522f60e49231c0 # pin v3.0.4
         with:
           header: verify-commits
@@ -75,7 +79,7 @@ jobs:
             Please let us know if you have any questions. We appreciate your help here. This comment will update automatically once your commits are verified.
 
       - name: Update comment when all commits are verified
-        if: steps.check.outputs.all_verified == 'true'
+        if: github.event.pull_request.head.repo.full_name == github.repository && steps.check.outputs.all_verified == 'true'
         uses: marocchino/sticky-pull-request-comment@0ea0beb66eb9baf113663a64ec522f60e49231c0 # pin v3.0.4
         with:
           header: verify-commits
@@ -83,7 +87,7 @@ jobs:
             ✅ All commits on this PR have a verified signature. Thanks!
 
       - name: Add label when commits are unverified
-        if: steps.check.outputs.all_verified == 'false'
+        if: github.event.pull_request.head.repo.full_name == github.repository && steps.check.outputs.all_verified == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -92,10 +96,23 @@ jobs:
             --repo "$GITHUB_REPOSITORY"
 
       - name: Remove label when all commits are verified
-        if: steps.check.outputs.all_verified == 'true'
+        if: github.event.pull_request.head.repo.full_name == github.repository && steps.check.outputs.all_verified == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           gh pr edit "$PR_NUMBER" --remove-label "Needs: Author Response 🔴" \
             --repo "$GITHUB_REPOSITORY" || true
+
+      - name: Fail when commits are unverified
+        if: steps.check.outputs.all_verified == 'false'
+        env:
+          UNVERIFIED_LIST: ${{ steps.check.outputs.unverified_list }}
+        run: |
+          {
+            echo "### Unverified commits"
+            echo
+            echo "$UNVERIFIED_LIST"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::This PR has commits without a verified signature."
+          exit 1
