@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   check-signatures:
+    name: Verify commit signatures
     runs-on: ubuntu-latest
     steps:
       - name: Check verification status of all PR commits
