@@ -4,7 +4,7 @@ import { trimmedText } from "./text.mjs";
 import {
   forcedColorsProbe,
   systemColor,
-} from "@onequbitaway/aloud/web/forced-colors";
+} from "@irs-public/aloud/web/forced-colors";
 
 // Proves that emulated forced colors actually force colors, so a forced-colors
 // check cannot pass in a browser that only matches the media query. Playwright

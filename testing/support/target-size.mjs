@@ -7,7 +7,7 @@ import {
   measureTargets,
   pointerControls,
   targetSizeProblems,
-} from "@onequbitaway/aloud/web/target-size";
+} from "@irs-public/aloud/web/target-size";
 
 // Target Size (Minimum): https://www.w3.org/TR/WCAG22/#target-size-minimum
 // A target is the part of an element that takes pointer input, so anything
@@ -15,7 +15,7 @@ import {
 // 24 by 24 CSS px square, or when a 24px circle centered on its box meets no
 // other target and no other undersized target's circle. Native disabled
 // controls take no pointer input and are not targets. The measurements and
-// rules come from Aloud (@onequbitaway/aloud/web/target-size).
+// rules come from Aloud (@irs-public/aloud/web/target-size).
 export const minimumTargetSize = TARGET_SIZE_MINIMUM;
 
 export {

@@ -8,7 +8,7 @@ import {
   focusRingProblems,
   mostFrequent,
   pixelAt,
-} from "@onequbitaway/aloud/web/pixels";
+} from "@irs-public/aloud/web/pixels";
 
 // Pixel helpers take the page or a decoded PNG first. The exception is the
 // before-and-after comparisons, such as expectPaintedFocus, which take the two
@@ -187,7 +187,7 @@ export async function capturePageAtZoom(page, { top = 0, height } = {}) {
 }
 
 // Pixel reading, color matching within 2 per channel, and the most frequent
-// exact color, from Aloud (@onequbitaway/aloud/web/pixels).
+// exact color, from Aloud (@irs-public/aloud/web/pixels).
 export { colorsMatch, mostFrequent, pixelAt };
 
 // Inspect screenshots immediately in the running test. No baseline images or
