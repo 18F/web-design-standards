@@ -1,0 +1,5 @@
+# usa-typography agent notes
+
+Learnings about this component's suite. Add new ones here, never in the root `AGENTS.md`. Shared conventions: [docs/harness-conventions.md](../../../docs/harness-conventions.md).
+
+- Typography ships CSS classes, four example templates and a line length partial with no story, so its variants render those templates, plus the Design Tokens/Fonts story's `usa-fonts.twig` with its JSON, and consumer examples add the display and dark background classes, on its own full-width page with the markup in a div inside `<main>`: html-validate gives `<main>` no content model, so markup placed straight in it would hide the templates' body `<style>`. Its fit check runs the shared `expectBlockTextFits` with its `noun` option, and table text counts only inside the viewport or a scroll container (`scrollContainers`), since body `overflow-x: hidden` clips the rest. The Prose story only includes `usa-type-setting.twig` and no suite owns fonts, so those templates' defects are `TY-` known issues.
