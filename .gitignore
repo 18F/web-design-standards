@@ -31,3 +31,10 @@ sassdoc/
 
 # ignore review cache
 .review-cache/
+
+# Disposable native screen reader tool installs.
+.native-tools/
+
+# Standard Vitest output and local diagnostics.
+test-results/
+.vitest/
