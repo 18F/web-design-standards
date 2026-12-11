@@ -35,12 +35,13 @@ export const suffixEnvironments = {
 const { root: suites, prefix } = config.components;
 export const directory = (component) => `${suites}/${prefix}${component}`;
 
-const componentDirectories = readdirSync(path.join(root, suites), {
-  withFileTypes: true,
-})
-  .filter((entry) => entry.isDirectory() && entry.name.startsWith(prefix))
-  .map((entry) => entry.name)
-  .sort();
+const suiteRoot = path.join(root, suites);
+const componentDirectories = existsSync(suiteRoot)
+  ? readdirSync(suiteRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name.startsWith(prefix))
+      .map((entry) => entry.name)
+      .sort()
+  : [];
 const hasTests = (name) =>
   readdirSync(path.join(root, suites, name)).some((file) =>
     file.endsWith(".test.mjs"),
