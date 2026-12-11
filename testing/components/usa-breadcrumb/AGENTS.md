@@ -1,0 +1,5 @@
+# usa-breadcrumb agent notes
+
+Learnings about this component's suite. Add new ones here, never in the root `AGENTS.md`. Shared conventions: [docs/harness-conventions.md](../../../docs/harness-conventions.md).
+
+- Breadcrumb collapses below 480px to the parent link and hides the other crumbs with `sr-only`, so checks of the whole trail run at 1280px and 480px and checks of the collapsed trail at 320px. The hidden crumbs stay in the Tab order, so collapsed-trail Tab walks use `tabThroughTrail`, which requires only the parent link and document order, and reflow asserts that no Tab scrolls the page horizontally. The stories' empty hrefs make their links visited, so forced-colors focus checks use the metadata integration, whose `javascript:void(0);` links never are. Computed styles report a visited link's unvisited color, so `BC-V03` reads `#005ea2` while the page paints `#54278f`; only `BC-V03-visited`, which reads screenshot pixels, sees the visited colors. Its native speech parsers wrap the navigation link parsers in `#support/native/speech.mjs` with breadcrumb labels and fixture text, and `announcesListWithItems` with four items.

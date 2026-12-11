@@ -1,0 +1,60 @@
+name: Rerun refused screen reader setups
+# Some hosted macOS machines refuse every Apple event to System Events, so a
+# VoiceOver job fails before its first test and prints
+# VOICEOVER_SETUP_UNAVAILABLE (testing/support/native/setup-attempts.mjs); only
+# a fresh machine helps. When a run of accessibility.yml fails and every failed
+# job is a reader job that printed the marker, this workflow reruns the run's
+# failed jobs, up to RERUN_ATTEMPTS attempts in all. Any other failure is left
+# for a person to read. Dispatched by hand, it prints the decision for a past
+# run and reruns only when asked.
+on:
+  workflow_run:
+    workflows: [Component accessibility tests]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The accessibility.yml run to look at
+        type: string
+        required: true
+      attempt:
+        description: Its attempt to look at (blank for the latest)
+        type: string
+        default: ""
+      rerun:
+        description: Rerun the failed jobs when the decision allows it
+        type: boolean
+        default: false
+env:
+  # Attempts in all, the first run included, that refused setups may use. A
+  # refused setup fails before the first test, so each rerun costs little.
+  RERUN_ATTEMPTS: "5"
+permissions:
+  contents: read
+jobs:
+  decide:
+    if: github.repository == 'uswds/uswds' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.path == '.github/workflows/accessibility.yml' && github.event.workflow_run.head_repository.full_name == github.repository && contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event)))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt || github.event.workflow_run.run_attempt }}
+      RERUN: ${{ github.event_name == 'workflow_run' && 'true' || inputs.rerun }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+      # Needs only Node and gh, so no npm install.
+      - name: Decide from the failed jobs' logs
+        run: |
+          flags=(--attempts "$RERUN_ATTEMPTS")
+          [[ -n "$ATTEMPT" ]] && flags+=(--attempt "$ATTEMPT")
+          [[ "$RERUN" == "true" ]] && flags+=(--rerun)
+          node testing/support/setup-unavailable-rerun.mjs "$RUN_ID" "${flags[@]}"

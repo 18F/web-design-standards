@@ -1,0 +1,12 @@
+@use "uswds-core" as * with (
+  $theme-image-path: "/assets/img"
+);
+
+// The supported mixin example in usa-radio.scss, compiled rather than
+// reproducing its colors by hand. This is one named customization, not every
+// consumer-provided theme.
+body[data-theme="inverse"] #radio-example {
+  @include set-text-and-bg("green-80");
+  @include radio-colors("green-80", "green-warm-10v");
+  padding: units(2);
+}
