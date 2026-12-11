@@ -105,7 +105,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       browser: ${{ steps.plan.outputs.browser }}
-      screen_reader: ${{ steps.plan.outputs.screen_reader }}
+      screen_reader_macos: ${{ steps.plan.outputs.screen_reader_macos }}
+      screen_reader_windows: ${{ steps.plan.outputs.screen_reader_windows }}
       windows_contrast: ${{ steps.plan.outputs.windows_contrast }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -198,12 +199,15 @@ jobs:
           retention-days: 90
   screen-reader:
     needs: [plan, build]
-    if: needs.plan.outputs.screen_reader != '[]'
+    if: needs.plan.outputs.screen_reader_macos != '[]'
+    # VoiceOver jobs share the organization's macOS runners. At most 8 run
+    # at once, so a full run leaves most of that capacity to other work.
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.screen_reader) }}
-    runs-on: ${{ matrix.reader == 'windows-nvda' && 'windows-2025' || 'macos-15' }}
+        include: ${{ fromJSON(needs.plan.outputs.screen_reader_macos) }}
+    runs-on: macos-15
     timeout-minutes: 50
     env:
       COMPONENT: ${{ matrix.component }}
@@ -214,7 +218,8 @@ jobs:
     defaults:
       run:
         shell: bash
-    steps:
+    # The macOS and Windows reader jobs share these steps.
+    steps: &reader-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -282,6 +287,26 @@ jobs:
           if-no-files-found: warn
           overwrite: true
           retention-days: 90
+  screen-reader-windows:
+    name: screen-reader (${{ matrix.component }}, ${{ matrix.reader }})
+    needs: [plan, build]
+    if: needs.plan.outputs.screen_reader_windows != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.screen_reader_windows) }}
+    runs-on: windows-2025
+    timeout-minutes: 50
+    env:
+      COMPONENT: ${{ matrix.component }}
+      ACCESSIBILITY_NATIVE_READER: ${{ matrix.reader }}
+      ACCESSIBILITY_RESULTS_DIR: test-results/${{ matrix.component }}-${{ matrix.reader }}
+      NATIVE_DESKTOP_ALLOWED: "1"
+      ALOUD_ALLOW_NATIVE_DESKTOP: "1"
+    defaults:
+      run:
+        shell: bash
+    steps: *reader-steps
   windows-contrast:
     needs: [plan, build]
     if: needs.plan.outputs.windows_contrast != '[]'
@@ -343,7 +368,7 @@ jobs:
   # One human-readable report for this commit, built from every job's
   # evidence. A job that produced no evidence is listed as not in this run.
   report:
-    needs: [plan, build, browser, screen-reader, windows-contrast]
+    needs: [plan, build, browser, screen-reader, screen-reader-windows, windows-contrast]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -445,7 +470,16 @@ jobs:
   # job or component never changes the rule.
   accessibility-gate:
     needs:
-      [harness, plan, build, browser, screen-reader, windows-contrast, report]
+      [
+        harness,
+        plan,
+        build,
+        browser,
+        screen-reader,
+        screen-reader-windows,
+        windows-contrast,
+        report,
+      ]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -455,4 +489,4 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e '.plan.outputs as $plan | {"browser": "browser", "screen-reader": "screen_reader", "windows-contrast": "windows_contrast"} as $lanes | to_entries | all(.value.result == "success" or (.value.result == "skipped" and $lanes[.key] != null and $plan[$lanes[.key]] == "[]"))' > /dev/null
+          echo "$RESULTS" | jq -e '.plan.outputs as $plan | {"browser": "browser", "screen-reader": "screen_reader_macos", "screen-reader-windows": "screen_reader_windows", "windows-contrast": "windows_contrast"} as $lanes | to_entries | all(.value.result == "success" or (.value.result == "skipped" and $lanes[.key] != null and $plan[$lanes[.key]] == "[]"))' > /dev/null
